@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NexaBot · AI Assistant</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:        #0C0C10;
+    --bg2:       #13131A;
+    --bg3:       #1A1A24;
+    --border:    rgba(255,255,255,0.07);
+    --border2:   rgba(255,255,255,0.12);
+    --accent:    #7C6EF8;
+    --accent2:   #A99EFF;
+    --accent-bg: rgba(124,110,248,0.12);
+    --text:      #E8E8F0;
+    --muted:     #6B6B80;
+    --muted2:    #9090A8;
+    --success:   #4ADE80;
+    --warn:      #FBBF24;
+    --danger:    #F87171;
+    --user-bg:   rgba(124,110,248,0.15);
+    --bot-bg:    #1A1A24;
+    --font:      'Outfit', sans-serif;
+    --mono:      'JetBrains Mono', monospace;
+    --radius:    14px;
+    --radius-sm: 8px;
+  }
+
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ── Header ── */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 22px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg2);
+    flex-shrink: 0;
+    gap: 12px;
+  }
+  .header-left { display: flex; align-items: center; gap: 12px; }
+  .bot-avatar {
+    width: 38px; height: 38px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #7C6EF8, #A855F7);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; flex-shrink: 0;
+  }
+  .bot-name { font-size: 16px; font-weight: 600; color: var(--text); }
+  .bot-sub  { font-size: 11px; color: var(--muted2); margin-top: 1px; }
+  .status-pill {
+    display: flex; align-items: center; gap: 6px;
+    background: rgba(74,222,128,0.1);
+    border: 1px solid rgba(74,222,128,0.2);
+    border-radius: 20px;
+    padding: 4px 12px;
+    font-size: 11px;
+    color: var(--success);
+    font-weight: 500;
+    flex-shrink: 0;
+  }
+  .status-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--success);
+    animation: blink 2s infinite;
+  }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+  .header-right { display: flex; align-items: center; gap: 8px; }
+  .icon-btn {
+    width: 34px; height: 34px; border-radius: var(--radius-sm);
+    background: transparent; border: 1px solid var(--border);
+    color: var(--muted2); cursor: pointer; display: flex;
+    align-items: center; justify-content: center; font-size: 16px;
+    transition: all .15s;
+  }
+  .icon-btn:hover { background: var(--bg3); color: var(--text); border-color: var(--border2); }
+
+  /* ── API Key bar ── */
+  #api-bar {
+    padding: 10px 22px;
+    background: rgba(124,110,248,0.06);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 10px;
+    flex-shrink: 0;
+  }
+  #api-bar label { font-size: 12px; color: var(--muted2); white-space: nowrap; }
+  #api-key-input {
+    flex: 1; background: var(--bg3); border: 1px solid var(--border2);
+    border-radius: var(--radius-sm); padding: 6px 12px;
+    color: var(--text); font-family: var(--mono); font-size: 12px;
+    outline: none; min-width: 0;
+  }
+  #api-key-input:focus { border-color: var(--accent); }
+  #api-key-input::placeholder { color: var(--muted); }
+  .api-badge {
+    font-size: 11px; padding: 3px 10px; border-radius: 20px; white-space: nowrap;
+    font-weight: 500; transition: all .2s;
+  }
+  .api-badge.off  { background: rgba(107,107,128,0.15); color: var(--muted2); border: 1px solid var(--border); }
+  .api-badge.on   { background: rgba(74,222,128,0.12);  color: var(--success); border: 1px solid rgba(74,222,128,0.25); }
+  #toggle-api-bar { font-size: 11px; color: var(--accent2); background: none; border: none; cursor: pointer; padding: 0; }
+
+  /* ── Chat area ── */
+  #chat-area {
+    flex: 1; overflow-y: auto; padding: 24px 22px;
+    display: flex; flex-direction: column; gap: 18px;
+    scroll-behavior: smooth;
+  }
+  #chat-area::-webkit-scrollbar { width: 4px; }
+  #chat-area::-webkit-scrollbar-track { background: transparent; }
+  #chat-area::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 4px; }
+
+  /* ── Messages ── */
+  .msg-row {
+    display: flex; gap: 10px; align-items: flex-end;
+    animation: fadeUp .25s ease;
+  }
+  @keyframes fadeUp { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }
+  .msg-row.user { flex-direction: row-reverse; }
+  .msg-avatar {
+    width: 30px; height: 30px; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; flex-shrink: 0;
+  }
+  .msg-avatar.bot  { background: linear-gradient(135deg, #7C6EF8, #A855F7); }
+  .msg-avatar.user { background: rgba(124,110,248,0.2); color: var(--accent2); font-weight: 600; }
+
+  .bubble {
+    max-width: 70%; padding: 12px 16px;
+    border-radius: var(--radius); font-size: 14px; line-height: 1.65;
+    word-break: break-word;
+  }
+  .bubble.bot {
+    background: var(--bot-bg);
+    border: 1px solid var(--border);
+    border-bottom-left-radius: 4px;
+    color: var(--text);
+  }
+  .bubble.user {
+    background: var(--user-bg);
+    border: 1px solid rgba(124,110,248,0.25);
+    border-bottom-right-radius: 4px;
+    color: var(--text);
+  }
+  .bubble strong { color: var(--accent2); font-weight: 600; }
+  .bubble code {
+    font-family: var(--mono); font-size: 12px;
+    background: rgba(255,255,255,0.07);
+    border-radius: 4px; padding: 1px 6px;
+  }
+  .bubble pre {
+    background: rgba(0,0,0,0.35); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 12px; margin-top: 8px;
+    overflow-x: auto;
+  }
+  .bubble pre code { background: none; padding: 0; font-size: 12px; }
+  .bubble ul, .bubble ol { padding-left: 20px; margin-top: 6px; }
+  .bubble li { margin-bottom: 4px; }
+  .bubble a { color: var(--accent2); text-decoration: underline; }
+
+  .msg-time { font-size: 10px; color: var(--muted); margin-top: 4px; text-align: right; }
+  .msg-row.bot .msg-time { text-align: left; }
+
+  /* ── Typing indicator ── */
+  #typing {
+    display: none; align-items: center; gap: 10px;
+    padding: 0 0 4px;
+  }
+  #typing .bubble.bot { padding: 12px 16px; }
+  .dots span {
+    display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+    background: var(--muted2); animation: dot 1.2s infinite;
+  }
+  .dots span:nth-child(2) { animation-delay: .2s; }
+  .dots span:nth-child(3) { animation-delay: .4s; }
+  @keyframes dot { 0%,80%,100%{transform:scale(0.6);opacity:.5} 40%{transform:scale(1);opacity:1} }
+
+  /* ── Quick replies ── */
+  #quick-replies {
+    display: flex; gap: 8px; padding: 4px 22px 10px;
+    overflow-x: auto; flex-shrink: 0;
+  }
+  #quick-replies::-webkit-scrollbar { display: none; }
+  .qr-btn {
+    flex-shrink: 0; padding: 6px 14px;
+    background: var(--bg3); border: 1px solid var(--border2);
+    border-radius: 20px; color: var(--muted2); font-size: 12px;
+    cursor: pointer; font-family: var(--font); transition: all .15s;
+    white-space: nowrap;
+  }
+  .qr-btn:hover { background: var(--accent-bg); border-color: var(--accent); color: var(--accent2); }
+
+  /* ── Input bar ── */
+  #input-bar {
+    padding: 14px 22px;
+    border-top: 1px solid var(--border);
+    background: var(--bg2);
+    display: flex; align-items: flex-end; gap: 10px;
+    flex-shrink: 0;
+  }
+  #user-input {
+    flex: 1; background: var(--bg3); border: 1px solid var(--border2);
+    border-radius: var(--radius); padding: 11px 16px;
+    color: var(--text); font-family: var(--font); font-size: 14px;
+    outline: none; resize: none; max-height: 160px;
+    line-height: 1.5; transition: border-color .15s;
+    min-height: 44px;
+  }
+  #user-input:focus { border-color: var(--accent); }
+  #user-input::placeholder { color: var(--muted); }
+
+  #send-btn {
+    width: 44px; height: 44px; border-radius: var(--radius-sm);
+    background: var(--accent); border: none;
+    color: #fff; cursor: pointer; display: flex;
+    align-items: center; justify-content: center;
+    font-size: 18px; transition: all .15s; flex-shrink: 0;
+  }
+  #send-btn:hover { background: #6A5CE8; }
+  #send-btn:active { transform: scale(0.95); }
+  #send-btn:disabled { background: var(--bg3); color: var(--muted); cursor: not-allowed; }
+
+  /* ── Sidebar drawer (settings) ── */
+  #settings-overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,.6); z-index: 100;
+  }
+  #settings-panel {
+    position: absolute; right: 0; top: 0; bottom: 0;
+    width: 300px; background: var(--bg2);
+    border-left: 1px solid var(--border);
+    padding: 24px 20px; display: flex; flex-direction: column; gap: 20px;
+  }
+  .settings-title { font-size: 15px; font-weight: 600; }
+  .settings-row { display: flex; flex-direction: column; gap: 6px; }
+  .settings-label { font-size: 12px; color: var(--muted2); }
+  .settings-select, .settings-input {
+    background: var(--bg3); border: 1px solid var(--border2);
+    border-radius: var(--radius-sm); padding: 8px 12px;
+    color: var(--text); font-family: var(--font); font-size: 13px;
+    outline: none; width: 100%;
+  }
+  .settings-select:focus, .settings-input:focus { border-color: var(--accent); }
+  .close-settings {
+    background: none; border: none; color: var(--muted2); cursor: pointer;
+    font-size: 20px; align-self: flex-end; margin-bottom: -8px;
+    transition: color .15s;
+  }
+  .close-settings:hover { color: var(--text); }
+  .clear-btn {
+    background: rgba(248,113,113,0.1); border: 1px solid rgba(248,113,113,0.25);
+    border-radius: var(--radius-sm); padding: 10px; color: var(--danger);
+    font-family: var(--font); font-size: 13px; cursor: pointer; transition: all .15s;
+  }
+  .clear-btn:hover { background: rgba(248,113,113,0.2); }
+
+  /* ── Welcome card ── */
+  .welcome-card {
+    background: var(--bg3); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 20px 22px; margin-bottom: 4px;
+  }
+  .welcome-title { font-size: 17px; font-weight: 600; margin-bottom: 6px; }
+  .welcome-sub { font-size: 13px; color: var(--muted2); line-height: 1.6; }
+  .capability-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px;
+  }
+  .cap-item {
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 10px 12px;
+    font-size: 12px; color: var(--muted2);
+    display: flex; gap: 8px; align-items: flex-start;
+  }
+  .cap-icon { font-size: 16px; flex-shrink: 0; }
+</style>
+</head>
+<body>
+
+<!-- ── Header ── -->
+<header>
+  <div class="header-left">
+    <div class="bot-avatar">🤖</div>
+    <div>
+      <div class="bot-name">NexaBot</div>
+      <div class="bot-sub">AI Assistant · Rule-Based + OpenAI</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="status-pill"><div class="status-dot"></div>Online</div>
+    <button class="icon-btn" title="Settings" onclick="toggleSettings()">⚙️</button>
+    <button class="icon-btn" title="Clear chat" onclick="clearChat()">🗑️</button>
+  </div>
+</header>
+
+<!-- ── API Key Bar ── -->
+<div id="api-bar">
+  <label for="api-key-input">🔑 OpenAI API Key (optional):</label>
+  <input type="password" id="api-key-input" placeholder="sk-... leave blank for rule-based mode" oninput="updateApiStatus()" />
+  <span class="api-badge off" id="api-badge">Rule-based</span>
+</div>
+
+<!-- ── Chat Area ── -->
+<div id="chat-area">
+  <!-- Welcome card -->
+  <div class="welcome-card">
+    <div class="welcome-title">👋 Hey there! I'm NexaBot.</div>
+    <div class="welcome-sub">
+      I can answer questions, help you think through problems, and have a real conversation.
+      Add an OpenAI API key above to unlock smarter AI responses — or chat now with built-in rule-based logic.
+    </div>
+    <div class="capability-grid">
+      <div class="cap-item"><span class="cap-icon">💬</span>General Q&amp;A and conversation</div>
+      <div class="cap-item"><span class="cap-icon">🧠</span>Explanations and definitions</div>
+      <div class="cap-item"><span class="cap-icon">📝</span>Writing help and ideas</div>
+      <div class="cap-item"><span class="cap-icon">🔢</span>Math and logic problems</div>
+      <div class="cap-item"><span class="cap-icon">💻</span>Code and tech questions</div>
+      <div class="cap-item"><span class="cap-icon">🌐</span>Facts and knowledge</div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Typing indicator ── -->
+<div id="typing">
+  <div class="msg-avatar bot">🤖</div>
+  <div class="bubble bot"><div class="dots"><span></span><span></span><span></span></div></div>
+</div>
+
+<!-- ── Quick Replies ── -->
+<div id="quick-replies">
+  <button class="qr-btn" onclick="sendQuick(this)">What can you do?</button>
+  <button class="qr-btn" onclick="sendQuick(this)">Tell me a fun fact</button>
+  <button class="qr-btn" onclick="sendQuick(this)">What is AI?</button>
+  <button class="qr-btn" onclick="sendQuick(this)">Write a poem</button>
+  <button class="qr-btn" onclick="sendQuick(this)">Explain machine learning</button>
+  <button class="qr-btn" onclick="sendQuick(this)">What is 25 × 48?</button>
+  <button class="qr-btn" onclick="sendQuick(this)">Tell me a joke</button>
+</div>
+
+<!-- ── Input Bar ── -->
+<div id="input-bar">
+  <textarea id="user-input" rows="1" placeholder="Type a message… (Enter to send, Shift+Enter for newline)"></textarea>
+  <button id="send-btn" onclick="handleSend()">➤</button>
+</div>
+
+<!-- ── Settings Panel ── -->
+<div id="settings-overlay" onclick="closeSettings(event)">
+  <div id="settings-panel">
+    <button class="close-settings" onclick="toggleSettings()">✕</button>
+    <div class="settings-title">⚙️ Settings</div>
+
+    <div class="settings-row">
+      <label class="settings-label">Bot name</label>
+      <input class="settings-input" id="bot-name-input" value="NexaBot" oninput="document.querySelector('.bot-name').textContent=this.value" />
+    </div>
+
+    <div class="settings-row">
+      <label class="settings-label">Personality</label>
+      <select class="settings-select" id="personality-select">
+        <option value="helpful">Helpful & Friendly</option>
+        <option value="professional">Professional</option>
+        <option value="casual">Casual & Fun</option>
+        <option value="concise">Concise & Direct</option>
+      </select>
+    </div>
+
+    <div class="settings-row">
+      <label class="settings-label">OpenAI Model</label>
+      <select class="settings-select" id="model-select">
+        <option value="gpt-4o-mini">gpt-4o-mini (fast, cheap)</option>
+        <option value="gpt-4o">gpt-4o (smart)</option>
+        <option value="gpt-3.5-turbo">gpt-3.5-turbo (legacy)</option>
+      </select>
+    </div>
+
+    <button class="clear-btn" onclick="clearChat()">🗑️ Clear conversation</button>
+  </div>
+</div>
+
+<script>
+const chatArea   = document.getElementById('chat-area');
+const inputEl    = document.getElementById('user-input');
+const typingEl   = document.getElementById('typing');
+const sendBtn    = document.getElementById('send-btn');
+const apiInput   = document.getElementById('api-key-input');
+const apiBadge   = document.getElementById('api-badge');
+
+let conversationHistory = [];
+let isProcessing = false;
+
+// ── Auto-resize textarea ──────────────────────────────────────────────────
+inputEl.addEventListener('input', () => {
+  inputEl.style.height = 'auto';
+  inputEl.style.height = Math.min(inputEl.scrollHeight, 160) + 'px';
+});
+inputEl.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); }
+});
+
+// ── API key badge ─────────────────────────────────────────────────────────
+function updateApiStatus() {
+  const key = apiInput.value.trim();
+  apiBadge.textContent = key ? 'OpenAI active' : 'Rule-based';
+  apiBadge.className   = 'api-badge ' + (key ? 'on' : 'off');
+}
+
+// ── Send message ──────────────────────────────────────────────────────────
+async function handleSend() {
+  const text = inputEl.value.trim();
+  if (!text || isProcessing) return;
+  addMessage('user', text);
+  inputEl.value = '';
+  inputEl.style.height = 'auto';
+  conversationHistory.push({ role: 'user', content: text });
+  await respond(text);
+}
+
+function sendQuick(btn) {
+  inputEl.value = btn.textContent;
+  handleSend();
+}
+
+// ── Add message bubble ─────────────────────────────────────────────────────
+function addMessage(role, text) {
+  const row = document.createElement('div');
+  row.className = 'msg-row ' + role;
+
+  const avatar = document.createElement('div');
+  avatar.className = 'msg-avatar ' + role;
+  avatar.textContent = role === 'bot' ? '🤖' : '🧑';
+
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble ' + role;
+  bubble.innerHTML = formatText(text);
+
+  const wrap = document.createElement('div');
+  wrap.style.display = 'flex';
+  wrap.style.flexDirection = 'column';
+  wrap.style.maxWidth = '72%';
+
+  const time = document.createElement('div');
+  time.className = 'msg-time';
+  time.textContent = now();
+
+  wrap.append(bubble, time);
+  if (role === 'bot') row.append(avatar, wrap);
+  else                row.append(wrap, avatar);
+
+  chatArea.appendChild(row);
+  chatArea.scrollTop = chatArea.scrollHeight;
+}
+
+function formatText(text) {
+  return text
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/```([\s\S]*?)```/g, '<pre><code>$1</code></pre>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(.*?)\*/g, '<em>$1</em>')
+    .replace(/^- (.+)$/gm, '<li>$1</li>')
+    .replace(/(<li>.*<\/li>)/s, '<ul>$1</ul>')
+    .replace(/\n/g, '<br>');
+}
+
+function now() {
+  return new Date().toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' });
+}
+
+// ── Typing indicator ──────────────────────────────────────────────────────
+function showTyping()  { typingEl.style.display = 'flex'; chatArea.scrollTop = chatArea.scrollHeight; isProcessing = true;  sendBtn.disabled = true; }
+function hideTyping()  { typingEl.style.display = 'none';  isProcessing = false; sendBtn.disabled = false; }
+
+// ── Router: OpenAI or rule-based ──────────────────────────────────────────
+async function respond(userText) {
+  showTyping();
+  const apiKey = apiInput.value.trim();
+  let reply;
+  if (apiKey) {
+    reply = await callOpenAI(userText, apiKey);
+  } else {
+    await delay(500 + Math.random() * 600);
+    reply = ruleBasedResponse(userText);
+  }
+  hideTyping();
+  addMessage('bot', reply);
+  conversationHistory.push({ role: 'assistant', content: reply });
+}
+
+const delay = ms => new Promise(r => setTimeout(r, ms));
+
+// ── OpenAI call ───────────────────────────────────────────────────────────
+async function callOpenAI(userText, apiKey) {
+  const model       = document.getElementById('model-select').value;
+  const personality = document.getElementById('personality-select').value;
+  const botName     = document.getElementById('bot-name-input').value || 'NexaBot';
+
+  const systemPrompts = {
+    helpful:      `You are ${botName}, a helpful, warm, and friendly AI assistant. Provide clear, accurate answers with a conversational tone.`,
+    professional: `You are ${botName}, a professional AI assistant. Provide precise, structured, and formal responses.`,
+    casual:       `You are ${botName}, a casual and fun AI buddy. Be relaxed, use friendly language, and keep things light-hearted.`,
+    concise:      `You are ${botName}, a concise AI assistant. Always give the shortest accurate answer possible. No fluff.`,
+  };
+
+  const messages = [
+    { role: 'system', content: systemPrompts[personality] },
+    ...conversationHistory.slice(-10),
+    { role: 'user', content: userText },
+  ];
+
+  try {
+    const res = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({ model, messages, max_tokens: 800, temperature: 0.7 }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      return `⚠️ OpenAI error: ${err?.error?.message || res.statusText}. Falling back to rule-based mode.`;
+    }
+    const data = await res.json();
+    return data.choices?.[0]?.message?.content?.trim() || '(No response)';
+  } catch (e) {
+    return `⚠️ Network error: ${e.message}. Check your API key or connection.`;
+  }
+}
+
+// ── Rule-based engine ─────────────────────────────────────────────────────
+const rules = [
+  // Greetings
+  { pattern: /^(hi|hello|hey|howdy|sup|what'?s up|good (morning|afternoon|evening))/i,
+    reply: () => greet() },
+  { pattern: /how are you|how r u|how do you feel/i,
+    reply: () => "I'm doing great, thanks for asking! 😊 Ready to help with anything you need." },
+
+  // Identity
+  { pattern: /what (are|is) your name|who are you|what should i call you/i,
+    reply: () => `I'm **NexaBot**, your AI assistant! I can answer questions, help you write, explain concepts, solve problems, and more.` },
+  { pattern: /who (made|created|built|developed) you|who is your (creator|developer|maker)/i,
+    reply: () => `I was built using a combination of rule-based logic and OpenAI's GPT API. Add your API key above to unlock my full AI capabilities!` },
+  { pattern: /what can you do|your (features|capabilities|abilities)|help me understand/i,
+    reply: () => capabilities() },
+
+  // Math
+  { pattern: /(\d[\d\s]*[\+\-\*\/\^x×÷][\s\d]+)/,
+    reply: (m) => solveMath(m[0]) },
+  { pattern: /what is (\d+)\s*[\+plus]\s*(\d+)/i,
+    reply: (m, i, t) => mathOp(t) },
+  { pattern: /what is (\d+)\s*[×x\*times]\s*(\d+)/i,
+    reply: (m, i, t) => mathOp(t) },
+  { pattern: /calculate|compute|math|solve/i,
+    reply: () => "Sure! Type your math expression (e.g. `25 × 48` or `100 + 37 - 12`) and I'll solve it instantly." },
+
+  // Jokes
+  { pattern: /joke|make me laugh|something funny/i,
+    reply: () => randomJoke() },
+
+  // Fun facts
+  { pattern: /fun fact|interesting fact|did you know|surprise me/i,
+    reply: () => randomFact() },
+
+  // Poems
+  { pattern: /write (a |me a )?poem|poem about/i,
+    reply: () => randomPoem() },
+
+  // AI / ML
+  { pattern: /what is (artificial intelligence|ai)\b/i,
+    reply: () => `**Artificial Intelligence (AI)** is the simulation of human intelligence in machines. It enables computers to:\n- Learn from data\n- Recognize patterns\n- Make decisions\n- Understand language\n\nAI powers voice assistants, recommendation systems, self-driving cars, and much more!` },
+  { pattern: /what is machine learning|explain machine learning/i,
+    reply: () => `**Machine Learning (ML)** is a branch of AI where systems learn from data without being explicitly programmed.\n\n**Types:**\n- **Supervised** – learns from labeled examples\n- **Unsupervised** – finds hidden patterns\n- **Reinforcement** – learns via rewards & penalties\n\nML is behind spam filters, image recognition, and product recommendations.` },
+  { pattern: /what is (deep learning|neural network)/i,
+    reply: () => `**Deep Learning** uses multi-layered neural networks inspired by the human brain. These layers automatically extract features from raw data (images, text, audio), enabling tasks like face recognition and language translation.` },
+  { pattern: /what is (nlp|natural language processing)/i,
+    reply: () => `**Natural Language Processing (NLP)** is how AI understands and generates human language. It powers chatbots (like me!), translation, sentiment analysis, and voice assistants like Siri and Alexa.` },
+
+  // Technology
+  { pattern: /what is (python|javascript|java|c\+\+|html|css|sql)/i,
+    reply: (m) => programmingLang(m[1]) },
+  { pattern: /what is (an? )?(api|rest api)/i,
+    reply: () => `An **API (Application Programming Interface)** is a set of rules that lets different software applications communicate. Think of it as a waiter in a restaurant — it takes your request to the kitchen (server) and brings back the response.` },
+
+  // Time & Date
+  { pattern: /what (time|date) is it|current (time|date)|today('?s)? date/i,
+    reply: () => `🕐 It's currently **${new Date().toLocaleString()}**.` },
+
+  // Weather (offline)
+  { pattern: /what('?s| is) the weather/i,
+    reply: () => `I don't have real-time internet access in rule-based mode. 🌤️ Please add an **OpenAI API key** above for live information, or check [weather.com](https://weather.com).` },
+
+  // Motivational
+  { pattern: /motivate me|i (am|feel) (sad|depressed|down|unmotivated|stuck)/i,
+    reply: () => randomMotivation() },
+  { pattern: /i (am|feel) (happy|great|good|awesome|excited)/i,
+    reply: () => `That's wonderful to hear! 🎉 Positive energy is contagious. What are you up to today?` },
+
+  // Goodbye
+  { pattern: /bye|goodbye|see you|take care|later/i,
+    reply: () => `Goodbye! 👋 Come back anytime you need help. Take care! 😊` },
+
+  // Thank you
+  { pattern: /thank(s| you)|thx|ty\b/i,
+    reply: () => random(["You're welcome! 😊 Happy to help.", "Anytime! Let me know if you need anything else.", "Glad I could help! 🙌"]) },
+
+  // Default
+  { pattern: /.+/,
+    reply: (m, i, text) => defaultReply(text) },
+];
+
+function ruleBasedResponse(text) {
+  for (const rule of rules) {
+    const match = text.match(rule.pattern);
+    if (match) return rule.reply(match, 0, text);
+  }
+  return defaultReply(text);
+}
+
+// ── Rule helpers ──────────────────────────────────────────────────────────
+function greet() {
+  const hour = new Date().getHours();
+  const tod  = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  return `${tod}! 👋 I'm NexaBot. How can I help you today?`;
+}
+
+function capabilities() {
+  return `Here's what I can do:\n\n- 💬 **Answer questions** on almost any topic\n- 🔢 **Solve math** — just type any expression\n- 📝 **Help with writing** — emails, poems, essays\n- 💻 **Explain tech & code** concepts\n- 🧠 **AI & ML explanations**\n- 😄 **Tell jokes & fun facts**\n- 🌟 **Motivational quotes**\n\nAdd an **OpenAI API key** above for even smarter responses!`;
+}
+
+function solveMath(expr) {
+  try {
+    const clean = expr.replace(/×/g,'*').replace(/÷/g,'/').replace(/x/gi,'*').replace(/[^0-9\+\-\*\/\.\(\)\s]/g,'');
+    const result = Function(`"use strict"; return (${clean})`)();
+    return `🔢 **${expr.trim()} = ${Number.isInteger(result) ? result : result.toFixed(4)}**`;
+  } catch {
+    return "I couldn't parse that math expression. Try something like `25 × 48` or `(100 + 50) / 3`.";
+  }
+}
+
+function mathOp(text) {
+  return solveMath(text.replace(/what is/i,'').replace(/times/i,'*').replace(/plus/i,'+').replace(/minus/i,'-').replace(/divided by/i,'/'));
+}
+
+function programmingLang(lang) {
+  const info = {
+    python:     "**Python** is a beginner-friendly, versatile language used in AI, data science, web development, and automation. Famous for its clean, readable syntax.",
+    javascript: "**JavaScript** is the language of the web — it runs in every browser and powers dynamic websites. Also used server-side with Node.js.",
+    java:       "**Java** is a robust, object-oriented language used in enterprise apps, Android development, and large-scale systems.",
+    html:       "**HTML (HyperText Markup Language)** is the structure of web pages — it defines headings, paragraphs, links, images, and more.",
+    css:        "**CSS (Cascading Style Sheets)** controls how HTML looks — colors, fonts, layouts, animations.",
+    sql:        "**SQL (Structured Query Language)** is used to manage and query relational databases. It lets you store, retrieve, update, and delete data.",
+  };
+  return info[lang.toLowerCase()] || `**${lang}** is a popular programming language. Add your OpenAI key for a detailed explanation!`;
+}
+
+function randomJoke() {
+  const jokes = [
+    "Why do programmers prefer dark mode?\n\nBecause light attracts **bugs**! 🐛",
+    "Why did the AI go to therapy?\n\nIt had too many **deep learning** issues. 🧠",
+    "What do you call a sleeping dinosaur?\n\nA **dino-snore**! 🦕",
+    "Why can't you trust an atom?\n\nBecause they **make up everything**! ⚛️",
+    "How many programmers does it take to change a light bulb?\n\n**None** — that's a hardware problem! 💡",
+    "Why did the robot go on a diet?\n\nToo many **bytes**! 🤖",
+  ];
+  return random(jokes);
+}
+
+function randomFact() {
+  const facts = [
+    "🌊 **Oceans cover 71%** of Earth's surface, yet over 80% of them remain unexplored.",
+    "🐝 **Honey never expires** — archaeologists found 3,000-year-old honey in Egyptian tombs and it was still edible.",
+    "⚡ **Lightning strikes Earth** about 100 times every second.",
+    "🧠 The human brain has **about 86 billion neurons** — more than 10× the world's population.",
+    "🌍 **One million Earths** could fit inside the Sun.",
+    "🐙 **Octopuses have 3 hearts**, blue blood, and 9 brains (1 central + 1 per arm).",
+    "🎵 Music can **reduce cortisol levels** (stress hormone) by up to 65%.",
+    "💻 The first computer **bug** was an actual bug — a moth found in Harvard's Mark II computer in 1947.",
+  ];
+  return random(facts);
+}
+
+function randomPoem() {
+  const poems = [
+    `**Circuits and Dreams**\n\nIn silicon valleys, thoughts take flight,\nWhere data streams through endless night.\nA mind of code, yet curious still,\nLearning to think, to dream, to feel.\n\n*— NexaBot* 🤖`,
+    `**Morning Light**\n\nThe sun ascends beyond the hill,\nA golden warmth, the world goes still.\nNew day begins with hopeful eyes,\nBeneath the vast and boundless skies.\n\n*— NexaBot* 🌅`,
+    `**The Question**\n\nWhat is knowledge, what is mind?\nWhat secrets wait for us to find?\nWe ask, we seek, we learn, we grow,\nThe more we know, the less we know.\n\n*— NexaBot* 🌟`,
+  ];
+  return random(poems);
+}
+
+function randomMotivation() {
+  const quotes = [
+    `💪 **"The only way to do great work is to love what you do."** — Steve Jobs\n\nKeep going. Every step forward matters.`,
+    `🌟 **"It does not matter how slowly you go as long as you do not stop."** — Confucius\n\nYou've got this!`,
+    `🔥 **"Believe you can and you're halfway there."** — Theodore Roosevelt\n\nYour potential is limitless.`,
+    `🚀 **"Success is not final, failure is not fatal — it is the courage to continue that counts."** — Churchill\n\nKeep pushing forward!`,
+  ];
+  return random(quotes);
+}
+
+function defaultReply(text) {
+  const fallbacks = [
+    `That's an interesting question! I'm in rule-based mode right now. For smarter answers, add your **OpenAI API key** in the bar above. 🔑`,
+    `Hmm, I'm not sure about that one in rule-based mode. Try adding an **OpenAI key** above for detailed responses!`,
+    `Great question! I'd need my full AI brain for that. 🧠 Add your **OpenAI API key** above for a complete answer.`,
+  ];
+  return random(fallbacks);
+}
+
+function random(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+// ── Settings ──────────────────────────────────────────────────────────────
+function toggleSettings() {
+  const overlay = document.getElementById('settings-overlay');
+  overlay.style.display = overlay.style.display === 'block' ? 'none' : 'block';
+}
+function closeSettings(e) {
+  if (e.target === document.getElementById('settings-overlay')) toggleSettings();
+}
+
+// ── Clear chat ────────────────────────────────────────────────────────────
+function clearChat() {
+  const msgs = chatArea.querySelectorAll('.msg-row');
+  msgs.forEach(m => m.remove());
+  conversationHistory = [];
+  document.getElementById('settings-overlay').style.display = 'none';
+  addMessage('bot', '🗑️ Conversation cleared! How can I help you today?');
+}
+</script>
+</body>
+</html>
